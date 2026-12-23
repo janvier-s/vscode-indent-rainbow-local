@@ -1,155 +1,205 @@
 {
-    "name": "indent-rainbow",
-    "description": "Makes indentation easier to read",
-    "version": "8.4.1",
-    "publisher": "oderwat",
-    "author": {
-        "name": "Hans Raaf"
-    },
-    "icon": "assets/icon.png",
-    "license": "MIT",
-    "engines": {
-        "vscode": "^1.52.0"
-    },
-    "repository": {
-        "url": "https://github.com/oderwat/vscode-indent-rainbow.git",
-        "type": "git"
-    },
-    "bugs": {
-        "url": "https://github.com/oderwat/vscode-indent-rainbow/issues"
-    },
-    "categories": [
-        "Other"
+  "name": "indent-rainbow-plus",
+  "displayName": "Indent Rainbow Plus",
+  "description": "Colorful indentation guides that continue cleanly across empty and word-wrapped lines, with theme-aware colors and live config updates",
+  "version": "1.0.0",
+  "publisher": "Janvier",
+  "author": {
+    "name": "Janvier",
+    "url": "https://github.com/janvier-s"
+  },
+  "icon": "assets/icon.png",
+  "galleryBanner": {
+    "color": "#1e1e2e",
+    "theme": "dark"
+  },
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.52.0"
+  },
+  "homepage": "https://github.com/janvier-s/vscode-indent-rainbow-local#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/janvier-s/vscode-indent-rainbow-local.git"
+  },
+  "bugs": {
+    "url": "https://github.com/janvier-s/vscode-indent-rainbow-local/issues"
+  },
+  "categories": [
+    "Visualization",
+    "Other"
+  ],
+  "keywords": [
+    "indent",
+    "indentation",
+    "rainbow",
+    "indent-rainbow",
+    "indent guides",
+    "word wrap",
+    "empty lines",
+    "whitespace"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "indentRainbow.toggle",
+        "title": "Indent Rainbow Plus: Toggle"
+      }
     ],
-    "activationEvents": [
-        "onStartupFinished"
-    ],
-    "contributes": {
-        "configuration": {
-            "type": "object",
-            "title": "Indent-Rainbow configuration",
-            "properties": {
-                "indentRainbow.includedLanguages": {
-                    "type": "array",
-                    "default": [],
-                    "description": "For which languages indent-rainbow should be activated. When empty will use for all languages."
-                },
-                "indentRainbow.excludedLanguages": {
-                    "type": "array",
-                    "default": [
-                        "plaintext"
-                    ],
-                    "description": "For which languages indent-rainbow should be deactivated. When left empty will ignore."
-                },
-                "indentRainbow.ignoreErrorLanguages": {
-                    "type": "array",
-                    "default": [
-                        "markdown"
-                    ],
-                    "description": "For which languages indent-rainbow should skip indent error detection (use '*' to deactivate errors for all languages)."
-                },
-                "indentRainbow.updateDelay": {
-                    "type": "integer",
-                    "default": 100,
-                    "description": "The delay in ms until the editor gets updated."
-                },
-                "indentRainbow.maxLinesInFile": {
-                    "type": [
-                        "integer",
-                        "null"
-                    ],
-                    "default": null,
-                    "minimum": 0,
-                    "markdownDescription": "Do not color files with more lines than this, to keep very large files fast. `null` (the default) means no limit."
-                },
-                "indentRainbow.errorColor": {
-                    "type": "string",
-                    "default": "rgba(128,32,32,0.6)",
-                    "description": "Indent color for when there is an error in the indentation, for example if you have your tabs set to 2 spaces but the indent is 3 spaces. Can be any type of web based color format (hex, rgba, rgb)."
-                },
-                "indentRainbow.tabmixColor": {
-                    "type": "string",
-                    "default": "rgba(128,32,96,0.6)",
-                    "description": "Indent color for when there is a mix between spaces and tabs in the indentation. Can be any type of web based color format (hex, rgba, rgb) or a empty string(to be disabled this coloring)."
-                },
-                "indentRainbow.ignoreLinePatterns": {
-                    "type": "array",
-                    "default": [
-                        "/[ \t]* [*]/g",
-                        "/[ \t]+[/]{2}/g"
-                    ],
-                    "description": "Skip error highlighting for RegEx patterns. Defaults to c/cpp decorated block and full line comments."
-                },
-                "indentRainbow.colors": {
-                    "type": "array",
-                    "default": [
-                        "rgba(255,255,64,0.3)",
-                        "rgba(127,255,127,0.3)",
-                        "rgba(255,127,255,0.3)",
-                        "rgba(79,236,236,0.3)"
-                    ],
-                    "description": "An array with color (hex, rgba, rgb) strings which are used as colors, can be any length."
-                },
-                "indentRainbow.colorOnWhiteSpaceOnly": {
-                    "type": "boolean",
-                    "default": false,
-                    "description": "If error color is disabled, indent colors will be rendered until the length of rendered characters (white spaces, tabs, and other ones) is divisible by tabsize. Turn on this option to render white spaces and tabs only."
-                },
-                "indentRainbow.indicatorStyle": {
-                    "type": "string",
-                    "default": "light",
-                    "enum": [
-                        "classic",
-                        "light"
-                    ],
-                    "markdownDescription": "Classic mode uses a full colored tab to indicate the indendation. Light mode will only display a colored border similar to the default indent guide lines. You can disable the default indicators with `#editor.guides.indentation#`."
-                },
-                "indentRainbow.lightIndicatorStyleLineWidth": {
-                    "type": "number",
-                    "default": 1,
-                    "description": "This property defines the indent indicator lineWidth when using light mode."
-                },
-                "indentRainbow.fillEmptyLines": {
-                    "type": "boolean",
-                    "default": true,
-                    "markdownDescription": "In light mode, continue indent lines across empty lines using the surrounding indentation."
-                },
-                "indentRainbow.fillEmptyLinesMode": {
-                    "type": "string",
-                    "default": "common",
-                    "enum": [
-                        "common",
-                        "previous",
-                        "next"
-                    ],
-                    "markdownDescription": "Which surrounding indentation to use for `#indentRainbow.fillEmptyLines#`: common uses the smaller of previous and next non-empty lines, previous follows the line above, next follows the line below."
-                }
-            }
+    "configuration": {
+      "type": "object",
+      "title": "Indent Rainbow Plus",
+      "properties": {
+        "indentRainbow.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable or disable Indent Rainbow Plus decorations."
+        },
+        "indentRainbow.indicatorStyle": {
+          "type": "string",
+          "default": "light",
+          "enum": [
+            "light",
+            "classic"
+          ],
+          "markdownDescription": "`light` draws crisp colored vertical lines similar to indent guides. `classic` fills each indentation tab stop with a colored background block. You can hide VS Code's built-in guides with `#editor.guides.indentation#`."
+        },
+        "indentRainbow.lightIndicatorStyleLineWidth": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.5,
+          "description": "Line width in pixels when using the light indicator style."
+        },
+        "indentRainbow.fillEmptyLines": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "In `light` mode, continue indentation guide lines across empty and whitespace-only lines using the surrounding indentation."
+        },
+        "indentRainbow.fillEmptyLinesMode": {
+          "type": "string",
+          "default": "common",
+          "enum": [
+            "common",
+            "previous",
+            "next"
+          ],
+          "markdownDescription": "Which surrounding indentation to use for `#indentRainbow.fillEmptyLines#`: `common` uses the smaller of the previous and next non-empty lines, `previous` follows the line above, `next` follows the line below."
+        },
+        "indentRainbow.fillWrappedLines": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Continue indentation guides across soft-wrapped continuation lines (automatically skipped when `#editor.wrappingIndent#` is `none`)."
+        },
+        "indentRainbow.colors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "CSS color strings (`hex`, `rgb`, `rgba`) cycled across indentation levels. Leave empty (`[]`) to use built-in theme-aware defaults that adapt automatically to dark, light, and high-contrast themes."
+        },
+        "indentRainbow.errorColor": {
+          "type": "string",
+          "default": "rgba(128,32,32,0.6)",
+          "description": "Color used when indentation is not a multiple of tab size (e.g. 3 spaces when tab size is 2). Set to an empty string to disable error highlighting."
+        },
+        "indentRainbow.tabmixColor": {
+          "type": "string",
+          "default": "rgba(128,32,96,0.6)",
+          "description": "Color used when indentation mixes spaces and tabs. Set to an empty string to disable tab-mix highlighting."
+        },
+        "indentRainbow.includedLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Languages for which Indent Rainbow Plus is activated. When empty, activates for all languages except excluded ones."
+        },
+        "indentRainbow.excludedLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "plaintext"
+          ],
+          "description": "Languages for which Indent Rainbow Plus is deactivated."
+        },
+        "indentRainbow.ignoreErrorLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "markdown"
+          ],
+          "description": "Languages for which indentation error detection is skipped (use '*' to disable error detection for all languages)."
+        },
+        "indentRainbow.ignoreLinePatterns": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "/[ \t]* [*]/g",
+            "/[ \t]+[/]{2}/g"
+          ],
+          "description": "Regular expressions for lines where error highlighting should be skipped. Defaults to C/JS decorated block comments and full-line // comments."
+        },
+        "indentRainbow.colorOnWhiteSpaceOnly": {
+          "type": "boolean",
+          "default": false,
+          "description": "In classic mode when error highlighting is skipped, limit coloring strictly to leading spaces and tabs instead of extending to a full tab stop."
+        },
+        "indentRainbow.updateDelay": {
+          "type": "integer",
+          "default": 100,
+          "minimum": 0,
+          "description": "Debounce delay in milliseconds before updating decorations after edits."
+        },
+        "indentRainbow.maxLinesInFile": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "default": null,
+          "minimum": 0,
+          "markdownDescription": "Skip decorating files with more lines than this to keep very large files fast. `null` (the default) means no limit."
         }
-    },
-    "browser": "./dist/web/extension.js",
-    "main": "./dist/extension.js",
-    "scripts": {
-        "vscode:prepublish": "node esbuild.mjs --production",
-        "build": "node esbuild.mjs",
-        "watch": "node esbuild.mjs --watch",
-        "typecheck": "tsc --noEmit -p .",
-        "lint": "eslint src",
-        "pretest": "node esbuild.mjs && tsc -p tsconfig.test.json",
-        "test": "vscode-test"
-    },
-    "devDependencies": {
-        "@eslint/js": "^10.0.1",
-        "@types/mocha": "^10.0.10",
-        "@types/node": "^24.19.4",
-        "@types/vscode": "~1.52.0",
-        "@vscode/test-cli": "^0.0.15",
-        "@vscode/test-electron": "^3.1.0",
-        "@vscode/test-web": "^0.0.81",
-        "@vscode/vsce": "^4.1.1",
-        "esbuild": "^0.28.2",
-        "eslint": "^10.16.0",
-        "typescript": "~6.0.3",
-        "typescript-eslint": "^8.74.0"
+      }
     }
+  },
+  "browser": "./dist/web/extension.js",
+  "main": "./dist/extension.js",
+  "scripts": {
+    "vscode:prepublish": "node esbuild.mjs --production",
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "lint": "eslint src",
+    "check": "npm run typecheck && npm run lint",
+    "compile-tests": "tsc -p tsconfig.test.json",
+    "test:unit": "npm run compile-tests && node --test out/test/unit/*.test.js",
+    "pretest": "node esbuild.mjs && tsc -p tsconfig.test.json",
+    "test": "node --test out/test/unit/*.test.js && vscode-test",
+    "package": "vsce package --no-dependencies"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^24.19.4",
+    "@types/vscode": "~1.52.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/test-web": "^0.0.81",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0"
+  }
 }

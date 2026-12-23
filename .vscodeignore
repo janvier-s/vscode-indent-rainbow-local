@@ -2,7 +2,9 @@
 **
 !package.json
 !README.md
+!CHANGELOG.md
 !LICENSE.txt
 !assets/icon.png
+!assets/example.png
 !dist/extension.js
 !dist/web/extension.js

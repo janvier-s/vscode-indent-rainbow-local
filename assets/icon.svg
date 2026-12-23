@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#25273a"/>
+      <stop offset="100%" stop-color="#171825"/>
+    </linearGradient>
+    <filter id="glow" x="-40%" y="-10%" width="180%" height="120%">
+      <feGaussianBlur stdDeviation="2.5" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Full-bleed dark slate background -->
+  <rect width="256" height="256" fill="url(#bg)"/>
+
+  <!-- Subtle glowing vertical rainbow indent guides -->
+  <g filter="url(#glow)" stroke-linecap="round" stroke-width="5.5">
+    <line x1="37" y1="62" x2="37" y2="218" stroke="#facc15"/>
+    <line x1="65" y1="90" x2="65" y2="218" stroke="#4ade80"/>
+    <line x1="93" y1="118" x2="93" y2="218" stroke="#e879f9"/>
+    <line x1="121" y1="146" x2="121" y2="218" stroke="#22d3ee"/>
+  </g>
+
+  <!-- Crisp minimalist code bars (strictly to the right of active indent guides) -->
+  <g fill="#dbe4f3">
+    <rect x="34" y="34" width="136" height="14" rx="7" fill="#f1f5f9"/>
+    <rect x="62" y="62" width="144" height="14" rx="7"/>
+    <rect x="90" y="90" width="132" height="14" rx="7"/>
+    <rect x="118" y="118" width="104" height="14" rx="7"/>
+    <rect x="146" y="146" width="76" height="14" rx="7"/>
+    <!-- y=174 intentionally blank: guides continue seamlessly across the empty line -->
+    <rect x="146" y="202" width="58" height="14" rx="7" fill="#cbd5e1"/>
+  </g>
+</svg>

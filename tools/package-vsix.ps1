@@ -9,9 +9,13 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $package = Get-Content (Join-Path $root 'package.json') -Raw | ConvertFrom-Json
 $version = $package.version
+$displayName = if ($package.displayName) { $package.displayName } else { $package.name }
+$repoUrl = $package.repository.url
+$bugsUrl = $package.bugs.url
+$homepageUrl = $package.homepage
 $outputDir = [System.IO.Path]::GetFullPath($OutputDirectory)
 New-Item -ItemType Directory -Force -Path $outputDir | Out-Null
-$vsixPath = Join-Path $outputDir "indent-rainbow-$version.vsix"
+$vsixPath = Join-Path $outputDir "$($package.name)-$version.vsix"
 if (Test-Path $vsixPath) { Remove-Item $vsixPath -Force }
 
 $description = [System.Security.SecurityElement]::Escape($package.description)
@@ -20,10 +24,10 @@ $manifest = @"
 <PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
     <Metadata>
         <Identity Language="en-US" Id="$($package.name)" Version="$version" Publisher="$($package.publisher)" />
-        <DisplayName>$($package.name)</DisplayName>
+        <DisplayName>$displayName</DisplayName>
         <Description xml:space="preserve">$description</Description>
         <Tags>__web_extension</Tags>
-        <Categories>Other</Categories>
+        <Categories>$($package.categories -join ',')</Categories>
         <GalleryFlags>Public</GalleryFlags>
         <Properties>
             <Property Id="Microsoft.VisualStudio.Code.Engine" Value="$($package.engines.vscode)" />
@@ -33,11 +37,11 @@ $manifest = @"
             <Property Id="Microsoft.VisualStudio.Code.LocalizedLanguages" Value="" />
             <Property Id="Microsoft.VisualStudio.Code.EnabledApiProposals" Value="" />
             <Property Id="Microsoft.VisualStudio.Code.ExecutesCode" Value="true" />
-            <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="https://github.com/oderwat/vscode-indent-rainbow.git" />
-            <Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value="https://github.com/oderwat/vscode-indent-rainbow.git" />
-            <Property Id="Microsoft.VisualStudio.Services.Links.GitHub" Value="https://github.com/oderwat/vscode-indent-rainbow.git" />
-            <Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="https://github.com/oderwat/vscode-indent-rainbow/issues" />
-            <Property Id="Microsoft.VisualStudio.Services.Links.Learn" Value="https://github.com/oderwat/vscode-indent-rainbow#readme" />
+            <Property Id="Microsoft.VisualStudio.Services.Links.Source" Value="$repoUrl" />
+            <Property Id="Microsoft.VisualStudio.Services.Links.Getstarted" Value="$repoUrl" />
+            <Property Id="Microsoft.VisualStudio.Services.Links.GitHub" Value="$repoUrl" />
+            <Property Id="Microsoft.VisualStudio.Services.Links.Support" Value="$bugsUrl" />
+            <Property Id="Microsoft.VisualStudio.Services.Links.Learn" Value="$homepageUrl" />
             <Property Id="Microsoft.VisualStudio.Services.GitHubFlavoredMarkdown" Value="true" />
             <Property Id="Microsoft.VisualStudio.Services.Content.Pricing" Value="Free" />
         </Properties>
@@ -51,6 +55,7 @@ $manifest = @"
     <Assets>
         <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />
         <Asset Type="Microsoft.VisualStudio.Services.Content.Details" Path="extension/README.md" Addressable="true" />
+        <Asset Type="Microsoft.VisualStudio.Services.Content.Changelog" Path="extension/CHANGELOG.md" Addressable="true" />
         <Asset Type="Microsoft.VisualStudio.Services.Content.License" Path="extension/LICENSE.txt" Addressable="true" />
         <Asset Type="Microsoft.VisualStudio.Services.Icons.Default" Path="extension/assets/icon.png" Addressable="true" />
     </Assets>
@@ -68,6 +73,7 @@ try {
         '[Content_Types].xml' = $contentTypes
         'extension/package.json' = (Get-Content (Join-Path $root 'package.json') -Raw)
         'extension/README.md' = (Get-Content (Join-Path $root 'README.md') -Raw)
+        'extension/CHANGELOG.md' = (Get-Content (Join-Path $root 'CHANGELOG.md') -Raw)
         'extension/LICENSE.txt' = (Get-Content (Join-Path $root 'LICENSE.txt') -Raw)
     }
     foreach ($entryName in $entries.Keys) {
@@ -77,6 +83,7 @@ try {
     }
     $files = @(
         'assets/icon.png',
+        'assets/example.png',
         'dist/extension.js',
         'dist/web/extension.js'
     )

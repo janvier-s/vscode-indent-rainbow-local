@@ -4,7 +4,8 @@ import {
   leadingIndentColumns
 } from '../src/fill.ts';
 
-assert.equal(leadingIndentColumns('  \tvalue', 4), 6);
+assert.equal(leadingIndentColumns('  \tvalue', 4), 4);
+assert.equal(leadingIndentColumns('    \tvalue', 4), 8);
 assert.equal(leadingIndentColumns('value', 4), 0);
 assert.deepEqual(fillEmptyLineColumns(12, 8, 'common', 4), [0, 4]);
 assert.deepEqual(fillEmptyLineColumns(12, 8, 'previous', 4), [0, 4, 8]);

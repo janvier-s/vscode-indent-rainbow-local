@@ -1,390 +1,352 @@
-// The module 'vscode' contains the VS Code extensibility API
-// Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+import { analyzeDocument, AnalysisResult, LineReader } from './analyzer';
 import {
-  fillEmptyLineColumns,
-  FillEmptyLinesMode,
-  leadingIndentColumns
-} from './fill';
+  DEFAULT_ERROR_COLOR,
+  DEFAULT_TABMIX_COLOR,
+  ExtensionConfig,
+  parseIgnorePattern,
+  parseIgnorePatterns,
+  resolveColors,
+  shouldDecorateLanguage,
+  shouldSkipErrorsForLanguage,
+  ThemeTone,
+} from './config';
+import { DecorationRegistry } from './decorations';
+import { FillEmptyLinesMode } from './fill';
+import { IndicatorStyle } from './gradient';
 
-// always add g, the exec loop only ends with global regexes (#210)
-export function parseIgnorePattern(ignorePattern: string): RegExp {
-  const regParts = ignorePattern.match(/^\/(.*?)\/([gim]*)$/);
-  if (regParts) {
-    // the parsed pattern had delimiters and modifiers. handle them.
-    const flags = regParts[2].includes('g') ? regParts[2] : regParts[2] + 'g';
-    return new RegExp(regParts[1], flags);
-  }
-  // we got pattern string without delimiters
-  return new RegExp(ignorePattern, 'g');
+export { parseIgnorePattern };
+
+export interface EditorDecorationSummary {
+  wholeLineDepths: Record<number, number>;
+  indentSpanCount: number;
+  errorSpanCount: number;
+  tabmixSpanCount: number;
+  tabSize: number;
+  usedWholeLineForCode: boolean;
+  cleared: boolean;
 }
 
-function applyEmptyLineFills(
-  document: vscode.TextDocument,
-  decorators: vscode.DecorationOptions[][],
+export interface ExtensionApi {
+  isEnabled(): boolean;
+  getEffectiveColors(): readonly string[];
+  refreshAll(): void;
+  getEditorSummary(editor: vscode.TextEditor): EditorDecorationSummary | undefined;
+}
+
+function getThemeTone(theme: vscode.ColorTheme): ThemeTone {
+  // ColorThemeKind: Light = 1, Dark = 2, HighContrast = 3, HighContrastLight = 4 (VS Code 1.67+)
+  const kind = theme.kind as number;
+  if (kind === 1) {
+    return 'light';
+  }
+  if (kind === 3) {
+    return 'hc-dark';
+  }
+  if (kind === 4) {
+    return 'hc-light';
+  }
+  return 'dark';
+}
+
+function readConfig(): ExtensionConfig {
+  const cfg = vscode.workspace.getConfiguration('indentRainbow');
+  const rawIndicatorStyle = cfg.get<string>('indicatorStyle', 'light');
+  const indicatorStyle: IndicatorStyle =
+    rawIndicatorStyle === 'classic' ? 'classic' : 'light';
+
+  const rawFillMode = cfg.get<string>('fillEmptyLinesMode', 'common');
+  const fillEmptyLinesMode: FillEmptyLinesMode =
+    rawFillMode === 'previous' || rawFillMode === 'next' ? rawFillMode : 'common';
+
+  const rawLineWidth = cfg.get<number>('lightIndicatorStyleLineWidth', 1);
+  const lightIndicatorStyleLineWidth =
+    typeof rawLineWidth === 'number' && Number.isFinite(rawLineWidth) && rawLineWidth > 0
+      ? rawLineWidth
+      : 1;
+
+  const rawDelay = cfg.get<number>('updateDelay', 100);
+  const updateDelay =
+    typeof rawDelay === 'number' && Number.isFinite(rawDelay) && rawDelay >= 0
+      ? rawDelay
+      : 100;
+
+  const rawMaxLines = cfg.get<number | null>('maxLinesInFile', null);
+  const maxLinesInFile =
+    typeof rawMaxLines === 'number' && Number.isFinite(rawMaxLines) && rawMaxLines >= 0
+      ? Math.floor(rawMaxLines)
+      : null;
+
+  const errorColorRaw = cfg.get<string>('errorColor');
+  const errorColor = typeof errorColorRaw === 'string' ? errorColorRaw : DEFAULT_ERROR_COLOR;
+
+  const tabmixColorRaw = cfg.get<string>('tabmixColor');
+  const tabmixColor = typeof tabmixColorRaw === 'string' ? tabmixColorRaw : DEFAULT_TABMIX_COLOR;
+
+  const themeTone = getThemeTone(vscode.window.activeColorTheme);
+  const { colors, usesDefaultColors } = resolveColors(
+    cfg.get<unknown[]>('colors'),
+    indicatorStyle,
+    themeTone
+  );
+
+  return {
+    enabled: cfg.get<boolean>('enabled', true),
+    includedLanguages: cfg.get<string[]>('includedLanguages', []),
+    excludedLanguages: cfg.get<string[]>('excludedLanguages', ['plaintext']),
+    ignoreErrorLanguages: cfg.get<string[]>('ignoreErrorLanguages', ['markdown']),
+    updateDelay,
+    maxLinesInFile,
+    errorColor,
+    tabmixColor,
+    ignoreLinePatterns: parseIgnorePatterns(cfg.get<unknown[]>('ignoreLinePatterns', [])),
+    colors,
+    usesDefaultColors,
+    colorOnWhiteSpaceOnly: cfg.get<boolean>('colorOnWhiteSpaceOnly', false),
+    indicatorStyle,
+    lightIndicatorStyleLineWidth,
+    fillEmptyLines: cfg.get<boolean>('fillEmptyLines', true),
+    fillEmptyLinesMode,
+    fillWrappedLines: cfg.get<boolean>('fillWrappedLines', true),
+  };
+}
+
+function getEditorTabSize(editor: vscode.TextEditor): number {
+  const raw = editor.options.tabSize;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 4;
+}
+
+function createDocumentReader(document: vscode.TextDocument): LineReader {
+  return {
+    lineCount: document.lineCount,
+    lineText: (line: number) => document.lineAt(line).text,
+    getFullText: () => document.getText(),
+  };
+}
+
+function summarizeResult(
+  result: AnalysisResult,
   tabSize: number,
-  mode: FillEmptyLinesMode
-) {
-  if (decorators.length === 0) {
-    return;
+  usedWholeLineForCode: boolean
+): EditorDecorationSummary {
+  const wholeLineDepths: Record<number, number> = {};
+  for (const [depth, lines] of result.wholeLineDepths) {
+    wholeLineDepths[depth] = lines.length;
   }
-
-  const lineCount = document.lineCount;
-  const indents: (number | undefined)[] = new Array(lineCount);
-  for (let line = 0; line < lineCount; line++) {
-    const lineText = document.lineAt(line).text;
-    if (lineText.length > 0) {
-      indents[line] = leadingIndentColumns(lineText, tabSize);
-    }
+  let wholeLineErrorCount = 0;
+  for (const lines of result.wholeLineErrorDepths.values()) {
+    wholeLineErrorCount += lines.length;
   }
-
-  let line = 0;
-  while (line < lineCount) {
-    if (indents[line] !== undefined) {
-      line++;
-      continue;
-    }
-
-    const firstEmpty = line;
-    while (line < lineCount && indents[line] === undefined) {
-      line++;
-    }
-
-    const previousIndent = firstEmpty > 0 ? indents[firstEmpty - 1] : undefined;
-    const nextIndent = line < lineCount ? indents[line] : undefined;
-    const columns = fillEmptyLineColumns(previousIndent, nextIndent, mode, tabSize);
-    if (columns.length === 0) {
-      continue;
-    }
-
-    for (let emptyLine = firstEmpty; emptyLine < line; emptyLine++) {
-      for (const column of columns) {
-        const decoratorIndex = Math.floor(column / tabSize) % decorators.length;
-        decorators[decoratorIndex].push({
-          range: new vscode.Range(emptyLine, column, emptyLine, column),
-          hoverMessage: null
-        });
-      }
-    }
-  }
+  const indentSpanCount = result.indentSpans.reduce((sum, list) => sum + list.length, 0);
+  return {
+    wholeLineDepths,
+    indentSpanCount,
+    errorSpanCount: result.errorSpans.length + wholeLineErrorCount,
+    tabmixSpanCount: result.tabmixSpans.length,
+    tabSize,
+    usedWholeLineForCode,
+    cleared: false,
+  };
 }
 
-// this method is called when vs code is activated
-export function activate(context: vscode.ExtensionContext) {
+export function activate(context: vscode.ExtensionContext): ExtensionApi {
+  let config = readConfig();
+  let runtimeEnabled = config.enabled;
 
-  // Create a decorator types that we use to decorate indent levels
-  let decorationTypes = [];
+  const registry = new DecorationRegistry(config);
+  const timers = new Map<vscode.TextEditor, ReturnType<typeof setTimeout>>();
+  const summaries = new WeakMap<vscode.TextEditor, EditorDecorationSummary>();
 
-  let doIt = false;
-  let clearMe = false;
-  let currentLanguageId = null;
-  let skipAllErrors = false;
-
-  let activeEditor = vscode.window.activeTextEditor;
-
-  // Error color gets shown when tabs aren't right,
-  //  e.g. when you have your tabs set to 2 spaces but the indent is 3 spaces
-  const error_color = vscode.workspace.getConfiguration('indentRainbow')['errorColor'] || "rgba(128,32,32,0.3)";
-
-  const tabmix_color = vscode.workspace.getConfiguration('indentRainbow')['tabmixColor'] || "";
-
-  const ignoreLinePatterns = vscode.workspace.getConfiguration('indentRainbow')['ignoreLinePatterns'] || [];
-  const colorOnWhiteSpaceOnly = vscode.workspace.getConfiguration('indentRainbow')['colorOnWhiteSpaceOnly'] || false;
-  const indicatorStyle = vscode.workspace.getConfiguration('indentRainbow')['indicatorStyle'] || 'classic';
-  const lightIndicatorStyleLineWidth = vscode.workspace.getConfiguration('indentRainbow')['lightIndicatorStyleLineWidth'] || 1;
-  const fillEmptyLines = vscode.workspace.getConfiguration('indentRainbow')['fillEmptyLines'] ?? true;
-  const fillEmptyLinesMode = vscode.workspace.getConfiguration('indentRainbow')['fillEmptyLinesMode'] || 'common';
-
-  function createIndentDecorationType(color: string): vscode.TextEditorDecorationType {
-    if (indicatorStyle === 'classic') {
-      return vscode.window.createTextEditorDecorationType({
-        backgroundColor: color
-      });
+  function cancelTimer(editor: vscode.TextEditor): void {
+    const existing = timers.get(editor);
+    if (existing !== undefined) {
+      clearTimeout(existing);
+      timers.delete(editor);
     }
-    return vscode.window.createTextEditorDecorationType({
-      borderStyle: "solid",
-      borderColor: color,
-      borderWidth: `0 0 0 ${lightIndicatorStyleLineWidth}px`
+  }
+
+  function clearAllTimers(): void {
+    for (const timer of timers.values()) {
+      clearTimeout(timer);
+    }
+    timers.clear();
+  }
+
+  function clearEditor(editor: vscode.TextEditor): void {
+    cancelTimer(editor);
+    registry.clear(editor);
+    summaries.set(editor, {
+      wholeLineDepths: {},
+      indentSpanCount: 0,
+      errorSpanCount: 0,
+      tabmixSpanCount: 0,
+      tabSize: getEditorTabSize(editor),
+      usedWholeLineForCode: false,
+      cleared: true,
     });
   }
 
-  const error_decoration_type = createIndentDecorationType(error_color);
-  const tabmix_decoration_type = "" !== tabmix_color ? createIndentDecorationType(tabmix_color) : null;
+  function updateEditorNow(editor: vscode.TextEditor): void {
+    cancelTimer(editor);
 
-  // Colors will cycle through, and can be any size that you want
-  const colors = vscode.workspace.getConfiguration('indentRainbow')['colors'] || [
-    "rgba(255,255,64,0.07)",
-    "rgba(127,255,127,0.07)",
-    "rgba(255,127,255,0.07)",
-    "rgba(79,236,236,0.07)"
-  ];
-
-  // Loops through colors and creates decoration types for each one
-  colors.forEach((color, index) => {
-    decorationTypes[index] = createIndentDecorationType(color);
-  });
-
-  // loop through ignore regex strings and convert to valid RegEx's.
-  ignoreLinePatterns.forEach((ignorePattern,index) => {
-    if (typeof ignorePattern === 'string') {
-      ignoreLinePatterns[index] = parseIgnorePattern(ignorePattern);
-    }
-  });
-
-  if(activeEditor) {
-    indentConfig();
-  }
-
-  if (activeEditor && checkLanguage()) {
-    triggerUpdateDecorations();
-  }
-
-  vscode.window.onDidChangeActiveTextEditor(editor => {
-    activeEditor = editor;
-    if (editor) {
-      indentConfig();
-    }
-
-    if (editor && checkLanguage()) {
-      triggerUpdateDecorations();
-    }
-  }, null, context.subscriptions);
-
-  vscode.workspace.onDidChangeTextDocument(event => {
-    if(activeEditor) {
-      indentConfig();
-    }
-
-    if (activeEditor && event.document === activeEditor.document && checkLanguage()) {
-      triggerUpdateDecorations();
-    }
-  }, null, context.subscriptions);
-
-  function indentConfig() {
-    var skiplang = vscode.workspace.getConfiguration('indentRainbow')['ignoreErrorLanguages'] || [];
-    skipAllErrors = false;
-    if(skiplang.length !== 0) {
-      if(skiplang.indexOf('*') !== -1 || skiplang.indexOf(currentLanguageId) !== -1) {
-        skipAllErrors = true;
-      }
-    }
-  }
-
-  function checkLanguage() {
-    if (activeEditor) {
-      if(currentLanguageId !== activeEditor.document.languageId) {
-        var inclang = vscode.workspace.getConfiguration('indentRainbow')['includedLanguages'] || [];
-        var exclang = vscode.workspace.getConfiguration('indentRainbow')['excludedLanguages'] || [];
-
-        currentLanguageId = activeEditor.document.languageId;
-        doIt = true;
-        if(inclang.length !== 0) {
-          if(inclang.indexOf(currentLanguageId) === -1) {
-            doIt = false;
-          }
-        }
-
-        if(doIt && exclang.length !== 0) {
-          if(exclang.indexOf(currentLanguageId) !== -1) {
-            doIt = false;
-          }
-        }
-      }
-    }
-
-    if( clearMe && ! doIt) {
-      // Clear decorations when language switches away
-      var decor: vscode.DecorationOptions[] = [];
-      for (let decorationType of decorationTypes) {
-        activeEditor.setDecorations(decorationType, decor);
-      }
-      clearMe = false;
-    }
-
-    indentConfig();
-
-    return doIt;
-  }
-
-  var timeout = null;
-  function triggerUpdateDecorations() {
-    if (timeout) {
-      clearTimeout(timeout);
-    }
-    var updateDelay = vscode.workspace.getConfiguration('indentRainbow')['updateDelay'] || 100;
-    timeout = setTimeout(updateDecorations, updateDelay);
-  }
-
-  function clearAllDecorations() {
-    for (let decorationType of decorationTypes) {
-      activeEditor.setDecorations(decorationType, []);
-    }
-    activeEditor.setDecorations(error_decoration_type, []);
-    if (tabmix_decoration_type) {
-      activeEditor.setDecorations(tabmix_decoration_type, []);
-    }
-  }
-
-  function updateDecorations() {
-    if (!activeEditor) {
+    if (!runtimeEnabled) {
+      clearEditor(editor);
       return;
     }
-    // skip large files (null = no limit)
-    const maxLinesInFile = vscode.workspace.getConfiguration('indentRainbow')['maxLinesInFile'];
-    if (typeof maxLinesInFile === 'number' && activeEditor.document.lineCount > maxLinesInFile) {
-      clearAllDecorations();
+
+    const doc = editor.document;
+    if (!shouldDecorateLanguage(doc.languageId, config.includedLanguages, config.excludedLanguages)) {
+      clearEditor(editor);
       return;
     }
-    var regEx = /^[\t ]+/gm;
-    var text = activeEditor.document.getText();
-    var tabSizeRaw = activeEditor.options.tabSize;
-    var tabSize = 4
-    if(tabSizeRaw !== 'auto') {
-      tabSize=+tabSizeRaw
+
+    if (config.maxLinesInFile !== null && doc.lineCount > config.maxLinesInFile) {
+      clearEditor(editor);
+      return;
     }
-    var tabs = " ".repeat(tabSize);
-    const ignoreLines = [];
-    let error_decorator: vscode.DecorationOptions[] = [];
-    let tabmix_decorator: vscode.DecorationOptions[] = tabmix_decoration_type ? []: null;
-    let decorators = [];
-    decorationTypes.forEach(() => {
-      let decorator: vscode.DecorationOptions[] = [];
-      decorators.push(decorator);
+
+    const tabSize = getEditorTabSize(editor);
+    const editorCfg = vscode.workspace.getConfiguration('editor', doc.uri);
+    const wordWrap = editorCfg.get<string>('wordWrap', 'off');
+    const wrappingIndent = editorCfg.get<string>('wrappingIndent', 'same');
+    const rawLetterSpacing = editorCfg.get<number>('letterSpacing', 0);
+    const letterSpacing =
+      typeof rawLetterSpacing === 'number' && Number.isFinite(rawLetterSpacing)
+        ? rawLetterSpacing
+        : 0;
+
+    const useWholeLineForCode =
+      config.fillWrappedLines && !(wordWrap !== 'off' && wrappingIndent === 'none');
+
+    const skipAllErrors = shouldSkipErrorsForLanguage(doc.languageId, config.ignoreErrorLanguages);
+
+    const result = analyzeDocument(createDocumentReader(doc), {
+      tabSize,
+      colorCount: config.colors.length,
+      indicatorStyle: config.indicatorStyle,
+      colorOnWhiteSpaceOnly: config.colorOnWhiteSpaceOnly,
+      skipAllErrors,
+      hasErrorColor: config.errorColor.length > 0,
+      hasTabmixColor: config.tabmixColor.length > 0,
+      ignoreLinePatterns: config.ignoreLinePatterns,
+      fillEmptyLines: config.fillEmptyLines,
+      fillEmptyLinesMode: config.fillEmptyLinesMode,
+      useWholeLineForCode,
     });
 
-    var match;
-    var ignore;
+    registry.apply(editor, result, tabSize, letterSpacing);
+    summaries.set(editor, summarizeResult(result, tabSize, useWholeLineForCode));
+  }
 
-    if(!skipAllErrors) {
-      /**
-       * Checks text against ignore regex patterns from config(or default).
-       * stores the line positions of those lines in the ignoreLines array.
-       */
-      ignoreLinePatterns.forEach(ignorePattern => {
-        while ((ignore = ignorePattern.exec(text)) !== null) {
-          // empty match, move on
-          if (ignore[0].length === 0) {
-            ignorePattern.lastIndex++;
-          }
-          const pos = activeEditor.document.positionAt(ignore.index);
-          const line = activeEditor.document.lineAt(pos).lineNumber;
-          ignoreLines.push(line);
-        }
-      });
+  function scheduleEditorUpdate(editor: vscode.TextEditor): void {
+    cancelTimer(editor);
+    if (config.updateDelay === 0) {
+      updateEditorNow(editor);
+      return;
     }
+    const timer = setTimeout(() => {
+      timers.delete(editor);
+      // Verify editor is still visible before applying decorations.
+      if (vscode.window.visibleTextEditors.includes(editor)) {
+        updateEditorNow(editor);
+      }
+    }, config.updateDelay);
+    timers.set(editor, timer);
+  }
 
-    var re = /\t/g;
-
-    while ((match = regEx.exec(text)) !== null) {
-      const pos = activeEditor.document.positionAt(match.index);
-      const line = activeEditor.document.lineAt(pos).lineNumber;
-      let skip = skipAllErrors || ignoreLines.indexOf(line) !== -1; // true if the lineNumber is in ignoreLines.
-     var thematch = match[0];
-      var ma = (match[0].replace(re, tabs)).length;
-      const isError = !skip && ma % tabSize !== 0;
-      /**
-       * Error handling.
-       * When the indent spacing (as spaces) is not divisible by the tabsize,
-       * consider the indent incorrect and mark it with the error decorator.
-       * Checks for lines being ignored in ignoreLines array ( `skip` Boolran)
-       * before considering the line an error.
-       */
-      if(isError && indicatorStyle === 'classic') {
-        var startPos = activeEditor.document.positionAt(match.index);
-        var endPos = activeEditor.document.positionAt(match.index + match[0].length);
-        var decoration = { range: new vscode.Range(startPos, endPos), hoverMessage: null };
-        error_decorator.push(decoration);
+  function refreshAllVisibleEditors(immediate = false): void {
+    for (const editor of vscode.window.visibleTextEditors) {
+      if (immediate) {
+        updateEditorNow(editor);
       } else {
-        var m = match[0];
-        var l = m.length;
-        var o = 0;
-        var n = 0;
-        while(n < l) {
-          var startPos = activeEditor.document.positionAt(match.index + n);
-          if(m[n] === "\t") {
-            n++;
-          } else {
-            n+=tabSize;
-          }
-          if ((colorOnWhiteSpaceOnly || (isError && indicatorStyle === 'light')) && n > l) {
-            n = l
-          }
-          var endPos = activeEditor.document.positionAt(match.index + n);
-          var decoration = { range: new vscode.Range(startPos, endPos), hoverMessage: null };
-          if (isError && indicatorStyle === 'light' && n === l) {
-            error_decorator.push(decoration);
-          } else {
-            var sc=0;
-            var tc=0;
-            if (!skip && tabmix_decorator) {
-              // counting (split is said to be faster than match()
-              // only do it if we don't already skip all errors
-              var tc=(thematch.split("\t").length - 1)
-              if(tc) {
-                // only do this if we already have some tabs
-                var sc=(thematch.split(" ").length - 1)
-              }
-              // if we have (only) "spaces" in a "tab" indent file we
-              // just ignore that, because we don't know if there
-              // should really be tabs or spaces for indentation
-              // If you (yes you!) know how to find this out without
-              // infering this from the file, speak up :)
-            }
-            if(sc>0 && tc>0) {
-              tabmix_decorator.push(decoration);
-            } else {
-              let decorator_index = o % decorators.length;
-              decorators[decorator_index].push(decoration);
-            }
-          }
-          o++;
+        scheduleEditorUpdate(editor);
+      }
+    }
+  }
+
+  function reloadConfigAndRefresh(syncEnabled: boolean): void {
+    clearAllTimers();
+    config = readConfig();
+    if (syncEnabled) {
+      runtimeEnabled = config.enabled;
+    }
+    registry.rebuild(config);
+    refreshAllVisibleEditors(true);
+  }
+
+  // Initial pass for all already-open visible editors.
+  refreshAllVisibleEditors(true);
+
+  context.subscriptions.push(
+    registry,
+    { dispose: clearAllTimers },
+
+    vscode.commands.registerCommand('indentRainbow.toggle', () => {
+      runtimeEnabled = !runtimeEnabled;
+      refreshAllVisibleEditors(true);
+      vscode.window.setStatusBarMessage(
+        `Indent Rainbow Plus: ${runtimeEnabled ? 'Enabled' : 'Disabled'}`,
+        2500
+      );
+    }),
+
+    vscode.window.onDidChangeVisibleTextEditors((editors) => {
+      // Cancel pending timers for editors that are no longer visible.
+      const visibleSet = new Set(editors);
+      for (const editor of timers.keys()) {
+        if (!visibleSet.has(editor)) {
+          cancelTimer(editor);
         }
       }
-    }
-    if (fillEmptyLines && indicatorStyle === 'light') {
-      applyEmptyLineFills(activeEditor.document, decorators, tabSize, fillEmptyLinesMode as FillEmptyLinesMode);
-    }
-    decorationTypes.forEach((decorationType, index) => {
-      activeEditor.setDecorations(decorationType, decorators[index]);
-    });
-    activeEditor.setDecorations(error_decoration_type, error_decorator);
-    if (tabmix_decoration_type) {
-      activeEditor.setDecorations(tabmix_decoration_type, tabmix_decorator);
-    }
-    clearMe = true;
-  }
-  /**
-   * Listen for configuration change in indentRainbow section
-   * When anything changes in the section, show a prompt to reload
-   * VSCode window 
-  */
-  vscode.workspace.onDidChangeConfiguration(configChangeEvent => {
-
-    if (configChangeEvent.affectsConfiguration('indentRainbow.maxLinesInFile')) {
-      // no reload needed
-      if (activeEditor && checkLanguage()) {
-        triggerUpdateDecorations();
+      for (const editor of editors) {
+        updateEditorNow(editor);
       }
-    }
+    }),
 
-    const reloadSettings = [
-      'includedLanguages', 'excludedLanguages', 'ignoreErrorLanguages', 'updateDelay',
-      'errorColor', 'tabmixColor', 'ignoreLinePatterns', 'colors', 'colorOnWhiteSpaceOnly',
-      'indicatorStyle', 'lightIndicatorStyleLineWidth', 'fillEmptyLines', 'fillEmptyLinesMode',
-    ];
-    const needsReload = reloadSettings
-      .some(key => configChangeEvent.affectsConfiguration(`indentRainbow.${key}`));
+    vscode.window.onDidChangeActiveTextEditor((editor) => {
+      if (editor) {
+        updateEditorNow(editor);
+      }
+    }),
 
-    if (needsReload) {
-      const actions = ['Reload now', 'Later'];
+    vscode.window.onDidChangeTextEditorOptions((event) => {
+      updateEditorNow(event.textEditor);
+    }),
 
-      vscode.window
-        .showInformationMessage('The VSCode window needs to reload for the changes to take effect. Would you like to reload the window now?', ...actions)
-        .then(action => {
-          if (action === actions[0]) {
-            vscode.commands.executeCommand('workbench.action.reloadWindow');
-          }
-        });
-    }
-	});
+    vscode.workspace.onDidChangeTextDocument((event) => {
+      if (event.contentChanges.length === 0) {
+        return;
+      }
+      for (const editor of vscode.window.visibleTextEditors) {
+        if (editor.document === event.document) {
+          scheduleEditorUpdate(editor);
+        }
+      }
+    }),
+
+    vscode.window.onDidChangeActiveColorTheme(() => {
+      if (config.usesDefaultColors) {
+        reloadConfigAndRefresh(false);
+      }
+    }),
+
+    vscode.workspace.onDidChangeConfiguration((event) => {
+      if (event.affectsConfiguration('indentRainbow')) {
+        reloadConfigAndRefresh(event.affectsConfiguration('indentRainbow.enabled'));
+      } else if (
+        event.affectsConfiguration('editor.wordWrap') ||
+        event.affectsConfiguration('editor.wrappingIndent') ||
+        event.affectsConfiguration('editor.letterSpacing')
+      ) {
+        reloadConfigAndRefresh(false);
+      }
+    })
+  );
+
+  return {
+    isEnabled: () => runtimeEnabled,
+    getEffectiveColors: () => config.colors,
+    refreshAll: () => refreshAllVisibleEditors(true),
+    getEditorSummary: (editor: vscode.TextEditor) => summaries.get(editor),
+  };
 }

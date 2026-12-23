@@ -4,14 +4,14 @@
 		{
 			"label": "build",
 			"type": "shell",
-			"command": "mise run build",
+			"command": "npm run build",
 			"group": { "kind": "build", "isDefault": true },
 			"problemMatcher": []
 		},
 		{
 			"label": "watch",
 			"type": "shell",
-			"command": "mise run watch",
+			"command": "npm run watch",
 			"isBackground": true,
 			"problemMatcher": []
 		}

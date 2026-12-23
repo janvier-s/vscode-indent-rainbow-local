@@ -1,145 +1,82 @@
-# Indent-Rainbow
+# Indent Rainbow Plus
 
-## A simple extension to make indentation more readable
+Colorful indentation guides for Visual Studio Code (desktop and web) that stay continuous across **empty lines** and **soft-wrapped lines**, adapt automatically to **light and dark themes**, and update **live** without reloading your window.
 
-If you use this plugin a lot, please consider a donation:
+Drop-in compatible with `indentRainbow.*` settings from the original [indent-rainbow](https://github.com/oderwat/vscode-indent-rainbow).
 
-<a href="https://www.buymeacoffee.com/oderwat" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/orange_img.png" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;" ></a>
+![Indent Rainbow Plus showing gap-free rainbow indentation guides across empty and word-wrapped lines](assets/example.png)
 
-[![Donate with PayPal](https://www.paypalobjects.com/en_US/i/btn/btn_donateCC_LG.gif)](https://paypal.me/oderwat)
+## Highlights
 
----
+- **Gap-free empty lines**: continues vertical rainbow guides across blank and whitespace-only lines (`common`, `previous`, or `next` mode).
+- **Gap-free word wrap**: keeps indentation guides aligned across soft-wrapped continuation lines (respecting `editor.wrappingIndent` and `editor.letterSpacing`).
+- **Crisp light mode by default**: thin colored guide lines for normal indents, indentation errors, and tab/space mixes — or switch back to `classic` full-tab blocks at any time.
+- **Theme-aware defaults**: ships readable built-in palettes for Dark, Light, High Contrast Dark, and High Contrast Light themes when `indentRainbow.colors` is empty.
+- **Instant live updates**: change colors, style, line width, tab size, or theme and see updates immediately across all split editors — no window reload required.
+- **Quick toggle**: run **Indent Rainbow Plus: Toggle** from the Command Palette whenever you want to pause decorations.
+- **Desktop & Web**: bundled cleanly with esbuild for both VS Code Desktop and VS Code Web (`vscode.dev` / `github.dev`).
 
-This extension colorizes the indentation in front of your text, alternating four different colors on each step. Some may find it helpful in writing code for Python, Nim, Yaml, and probably even filetypes that are not indentation dependent.
+## Recommended setup
 
-Note: This will also work with vscode-web (github.dev) since version 8.0.0.
+In `light` mode, hiding VS Code's built-in indent guides avoids drawing two lines on top of each other:
 
-![Example](https://raw.githubusercontent.com/oderwat/vscode-indent-rainbow/master/assets/example.png)
-
-Get it here: [Visual Studio Code Marketplace](https://marketplace.visualstudio.com/items?itemName=oderwat.indent-rainbow)
-
-It uses the current editor window tab size and can handle mixed tab + spaces (not recommended). In addition, it visibly marks lines where the indentation is not a multiple of the tab size. The visualization can help to find problems with the indentation in some situations.
-
-### Configuration
-
-Although you can use it as it is, there is the possibility to configure some aspects of the extension:
-
-```js
-  // For which languages indent-rainbow should be activated (if empty it means all).
-  "indentRainbow.includedLanguages": [] // for example ["nim", "nims", "python"]
-
-  // For which languages indent-rainbow should be deactivated (if empty it means none).
-  "indentRainbow.excludedLanguages": ["plaintext"]
-
-  // The delay in ms until the editor gets updated.
-  "indentRainbow.updateDelay": 100 // 10 makes it super fast but may cost more resources
-
-  // Do not color files with more lines than this (null = no limit, the default).
-  "indentRainbow.maxLinesInFile": 10000
-```
-
-*Notice: Defining both `includedLanguages` and `excludedLanguages` does not make much sense. Use one of both!*
-
-You can configure your own colors by adding and tampering with the following code:
-
-```js
-  // Defining custom colors instead of default "Rainbow" for dark backgrounds.
-  "indentRainbow.colors": [
-    "rgba(255,255,64,0.07)",
-    "rgba(127,255,127,0.07)",
-    "rgba(255,127,255,0.07)",
-    "rgba(79,236,236,0.07)"
-  ]
-
-  // The indent color if the number of spaces is not a multiple of "tabSize".
-  "indentRainbow.errorColor": "rgba(128,32,32,0.6)"
-
-  // The indent color when there is a mix between spaces and tabs.
-  // To be disabled this coloring set this to an empty string.
-  "indentRainbow.tabmixColor": "rgba(128,32,96,0.6)"
-```
-
-> Notice: `errorColor` was renamed from `error_color` in earlier versions.
-
-### Light mode (new since v8.3.0)
-
-There is a (new) alternate mode that uses lines (with a customizable width) instead of the background coloring of the whitespace. Here is an example configuration I like:
-
-```js
-  // Using the light mode
-  "indentRainbow.indicatorStyle": "light",
-  // we use a simple 1 pixel wide line
-  "indentRainbow.lightIndicatorStyleLineWidth": 1,
-  // the same colors as above but more visible
-  "indentRainbow.colors": [
-    "rgba(255,255,64,0.3)",
-    "rgba(127,255,127,0.3)",
-    "rgba(255,127,255,0.3)",
-    "rgba(79,236,236,0.3)"
-  ],
-  // hide VS Code's own indent guides, they would be drawn on top of ours
+```json
+{
   "editor.guides.indentation": false
+}
 ```
 
-> For this addition, a big thank you goes to Christian Hoock [wk1](https://github.com/wk1). He also added the editor window reload on config changes.
+## Configuration
 
-### Local fork additions
+All settings keep the `indentRainbow.*` prefix so existing configurations migrate seamlessly.
 
-This local fork (version 8.4.1) adds:
+| Setting | Default | Description |
+|---|---|---|
+| `indentRainbow.enabled` | `true` | Enable or disable decorations. |
+| `indentRainbow.indicatorStyle` | `"light"` | `"light"` draws thin vertical lines; `"classic"` fills each tab stop. |
+| `indentRainbow.lightIndicatorStyleLineWidth` | `1` | Line width in pixels for `"light"` mode. |
+| `indentRainbow.fillEmptyLines` | `true` | Continue light-mode guides across empty and whitespace-only lines. |
+| `indentRainbow.fillEmptyLinesMode` | `"common"` | Surrounding indent to follow: `"common"` (minimum), `"previous"` (above), or `"next"` (below). |
+| `indentRainbow.fillWrappedLines` | `true` | Continue guides across soft-wrapped continuation lines (skipped when `editor.wrappingIndent` is `"none"`). |
+| `indentRainbow.colors` | `[]` | Custom CSS colors cycled per level. Leave empty (`[]`) for built-in theme-aware defaults. |
+| `indentRainbow.errorColor` | `"rgba(128,32,32,0.6)"` | Color for non-multiple indentation errors (empty string disables). |
+| `indentRainbow.tabmixColor` | `"rgba(128,32,96,0.6)"` | Color for mixed tabs and spaces (empty string disables). |
+| `indentRainbow.includedLanguages` | `[]` | Limit activation to specific language IDs (empty = all non-excluded). |
+| `indentRainbow.excludedLanguages` | `["plaintext"]` | Deactivate for specific language IDs. |
+| `indentRainbow.ignoreErrorLanguages` | `["markdown"]` | Skip indent error detection for specific languages (`"*"` skips all). |
+| `indentRainbow.ignoreLinePatterns` | `["/[ \t]* [*]/g", "/[ \t]+[/]{2}/g"]` | Regex patterns whose matching lines skip error highlighting. |
+| `indentRainbow.colorOnWhiteSpaceOnly` | `false` | In `"classic"` mode with errors skipped, color only leading whitespace. |
+| `indentRainbow.updateDelay` | `100` | Debounce delay in milliseconds after edits (`0` for immediate). |
+| `indentRainbow.maxLinesInFile` | `null` | Skip decorating files larger than this line count (`null` = no limit). |
 
-- Light-mode error and tab/space mix indicators as coloured lines instead of filled blocks.
-- Empty-line continuation for light mode, controlled by `indentRainbow.fillEmptyLines` (default `true`) and `indentRainbow.fillEmptyLinesMode` (`common`, `previous` or `next`, default `common`).
-- Fork defaults: `indentRainbow.indicatorStyle` is `light` and `indentRainbow.colors` uses `0.3` alpha.
+### Custom colors example
 
-Example configuration:
-
-```js
-  "indentRainbow.indicatorStyle": "light",
-  "indentRainbow.fillEmptyLines": true,
-  "indentRainbow.fillEmptyLinesMode": "common",
-  "editor.guides.indentation": false
-```
-
-### Hiding error highlighting
-
-Skip error highlighting for RegEx patterns. For example, you may want to turn off the indent errors for JSDoc's valid additional space (disabled by default), or comment lines beginning with `//`
-
-```js
-  // Example of regular expression in JSON (note double backslash to escape characters)
-  "indentRainbow.ignoreLinePatterns" : [
-    "/[ \t]* [*]/g", // lines begining with <whitespace><space>*
-    "/[ \t]+[/]{2}/g" // lines begininning with <whitespace>//
+```json
+{
+  "indentRainbow.colors": [
+    "rgba(255, 255, 64, 0.35)",
+    "rgba(127, 255, 127, 0.35)",
+    "rgba(255, 127, 255, 0.35)",
+    "rgba(79, 236, 236, 0.35)"
   ]
+}
 ```
 
-Skip error highlighting for some or all languages. For example, you may want to turn off the indent errors for `markdown` and `haskell` (which is the default)
+## Commands
 
-```js
-  "indentRainbow.ignoreErrorLanguages" : [
-    "markdown",
-    "haskell"
-  ]
-```
+- **Indent Rainbow Plus: Toggle** (`indentRainbow.toggle`) — temporarily toggle decorations on or off for the current window.
 
-If error color is disabled, indent colors will be rendered until the length of rendered characters (white spaces, tabs, and other ones) is divisible by tabsize. Turn on this option to render white spaces and tabs only.
+## Credits
 
-```js
-  "indentRainbow.colorOnWhiteSpaceOnly": true // false is the default
-```
+Forked from [vscode-indent-rainbow](https://github.com/oderwat/vscode-indent-rainbow) by Hans Raaf (`oderwat`), with light-mode inspiration from Christian Hoock (`wk1`). Licensed under MIT.
 
 ## Development
 
-The toolchain is managed with [mise](https://mise.jdx.dev). It pins the Node.js version for this repository and provides all tasks:
-
+```bash
+npm ci
+npm run check       # type-check + lint
+npm run build       # bundle desktop + web into dist/
+npm run test:unit   # fast pure-Node unit tests
+npm test            # unit + VS Code integration tests
+npm run package     # build .vsix with vsce
 ```
-mise install          # installs the pinned Node.js
-mise run build        # bundles the extension into dist/ (desktop + web)
-mise run watch        # rebuilds on every change
-mise run check        # type-check + lint
-mise run test         # integration tests in a downloaded VS Code
-mise run test-web     # try the web version in a browser
-mise run package      # creates the .vsix (does not publish)
-mise tasks            # lists all tasks
-```
-
-To try your changes, open this folder in VS Code and press F5 ("Run Extension"). Alternatively install the packaged file with `code --install-extension indent-rainbow-<version>.vsix`.

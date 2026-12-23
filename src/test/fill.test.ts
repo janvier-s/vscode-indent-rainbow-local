@@ -6,8 +6,9 @@ import {
 } from '../fill';
 
 suite('fill empty lines', () => {
-  test('counts spaces and tabs as indentation columns', () => {
-    assert.strictEqual(leadingIndentColumns('  \tvalue', 4), 6);
+  test('counts spaces and tabs as indentation columns using tab stops', () => {
+    assert.strictEqual(leadingIndentColumns('  \tvalue', 4), 4);
+    assert.strictEqual(leadingIndentColumns('    \tvalue', 4), 8);
     assert.strictEqual(leadingIndentColumns('value', 4), 0);
   });
 

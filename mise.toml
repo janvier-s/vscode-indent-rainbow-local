@@ -32,9 +32,14 @@ description = "Type-check and lint"
 depends = ["typecheck", "lint"]
 
 [tasks.test]
-description = "Run tests"
+description = "Run unit and integration tests"
 depends = ["install"]
 run = "npm test"
+
+[tasks.test-unit]
+description = "Run fast unit tests"
+depends = ["install"]
+run = "npm run test:unit"
 
 [tasks.test-web]
 description = "Try the web version in a browser"
@@ -53,4 +58,4 @@ run = "npx vsce ls --no-dependencies"
 [tasks.publish]
 description = "Publish to the Marketplace"
 depends = ["package"]
-run = "npx vsce publish --no-dependencies --packagePath indent-rainbow-$(node -p \"require('./package.json').version\").vsix"
+run = "npx vsce publish --no-dependencies --packagePath $(node -p \"const p = require('./package.json'); p.name + '-' + p.version + '.vsix'\")"

@@ -8,14 +8,9 @@ export default tseslint.config(
   {
     files: ['src/**/*.ts'],
     rules: {
-      // from the old .eslintrc.json
       curly: 'warn',
       eqeqeq: 'warn',
       'no-throw-literal': 'warn',
-      // old code
-      'no-var': 'off',
-      'prefer-const': 'off',
-      '@typescript-eslint/no-explicit-any': 'off',
     },
   },
 );
