@@ -83,6 +83,23 @@ There is a (new) alternate mode that uses lines (with a customizable width) inst
 
 > For this addition, a big thank you goes to Christian Hoock [wk1](https://github.com/wk1). He also added the editor window reload on config changes.
 
+### Local fork additions
+
+This local fork (version 8.4.1) adds:
+
+- Light-mode error and tab/space mix indicators as coloured lines instead of filled blocks.
+- Empty-line continuation for light mode, controlled by `indentRainbow.fillEmptyLines` (default `true`) and `indentRainbow.fillEmptyLinesMode` (`common`, `previous` or `next`, default `common`).
+- Fork defaults: `indentRainbow.indicatorStyle` is `light` and `indentRainbow.colors` uses `0.3` alpha.
+
+Example configuration:
+
+```js
+  "indentRainbow.indicatorStyle": "light",
+  "indentRainbow.fillEmptyLines": true,
+  "indentRainbow.fillEmptyLinesMode": "common",
+  "editor.guides.indentation": false
+```
+
 ### Hiding error highlighting
 
 Skip error highlighting for RegEx patterns. For example, you may want to turn off the indent errors for JSDoc's valid additional space (disabled by default), or comment lines beginning with `//`

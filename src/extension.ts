@@ -1,6 +1,11 @@
 // The module 'vscode' contains the VS Code extensibility API
 // Import the module and reference it with the alias vscode in your code below
 import * as vscode from 'vscode';
+import {
+  fillEmptyLineColumns,
+  FillEmptyLinesMode,
+  leadingIndentColumns
+} from './fill';
 
 // always add g, the exec loop only ends with global regexes (#210)
 export function parseIgnorePattern(ignorePattern: string): RegExp {
@@ -12,6 +17,56 @@ export function parseIgnorePattern(ignorePattern: string): RegExp {
   }
   // we got pattern string without delimiters
   return new RegExp(ignorePattern, 'g');
+}
+
+function applyEmptyLineFills(
+  document: vscode.TextDocument,
+  decorators: vscode.DecorationOptions[][],
+  tabSize: number,
+  mode: FillEmptyLinesMode
+) {
+  if (decorators.length === 0) {
+    return;
+  }
+
+  const lineCount = document.lineCount;
+  const indents: (number | undefined)[] = new Array(lineCount);
+  for (let line = 0; line < lineCount; line++) {
+    const lineText = document.lineAt(line).text;
+    if (lineText.length > 0) {
+      indents[line] = leadingIndentColumns(lineText, tabSize);
+    }
+  }
+
+  let line = 0;
+  while (line < lineCount) {
+    if (indents[line] !== undefined) {
+      line++;
+      continue;
+    }
+
+    const firstEmpty = line;
+    while (line < lineCount && indents[line] === undefined) {
+      line++;
+    }
+
+    const previousIndent = firstEmpty > 0 ? indents[firstEmpty - 1] : undefined;
+    const nextIndent = line < lineCount ? indents[line] : undefined;
+    const columns = fillEmptyLineColumns(previousIndent, nextIndent, mode, tabSize);
+    if (columns.length === 0) {
+      continue;
+    }
+
+    for (let emptyLine = firstEmpty; emptyLine < line; emptyLine++) {
+      for (const column of columns) {
+        const decoratorIndex = Math.floor(column / tabSize) % decorators.length;
+        decorators[decoratorIndex].push({
+          range: new vscode.Range(emptyLine, column, emptyLine, column),
+          hoverMessage: null
+        });
+      }
+    }
+  }
 }
 
 // this method is called when vs code is activated
@@ -30,19 +85,31 @@ export function activate(context: vscode.ExtensionContext) {
   // Error color gets shown when tabs aren't right,
   //  e.g. when you have your tabs set to 2 spaces but the indent is 3 spaces
   const error_color = vscode.workspace.getConfiguration('indentRainbow')['errorColor'] || "rgba(128,32,32,0.3)";
-  const error_decoration_type = vscode.window.createTextEditorDecorationType({
-    backgroundColor: error_color
-  });
 
   const tabmix_color = vscode.workspace.getConfiguration('indentRainbow')['tabmixColor'] || "";
-  const tabmix_decoration_type = "" !== tabmix_color ? vscode.window.createTextEditorDecorationType({
-     backgroundColor: tabmix_color
-  }) : null;
 
   const ignoreLinePatterns = vscode.workspace.getConfiguration('indentRainbow')['ignoreLinePatterns'] || [];
   const colorOnWhiteSpaceOnly = vscode.workspace.getConfiguration('indentRainbow')['colorOnWhiteSpaceOnly'] || false;
   const indicatorStyle = vscode.workspace.getConfiguration('indentRainbow')['indicatorStyle'] || 'classic';
   const lightIndicatorStyleLineWidth = vscode.workspace.getConfiguration('indentRainbow')['lightIndicatorStyleLineWidth'] || 1;
+  const fillEmptyLines = vscode.workspace.getConfiguration('indentRainbow')['fillEmptyLines'] ?? true;
+  const fillEmptyLinesMode = vscode.workspace.getConfiguration('indentRainbow')['fillEmptyLinesMode'] || 'common';
+
+  function createIndentDecorationType(color: string): vscode.TextEditorDecorationType {
+    if (indicatorStyle === 'classic') {
+      return vscode.window.createTextEditorDecorationType({
+        backgroundColor: color
+      });
+    }
+    return vscode.window.createTextEditorDecorationType({
+      borderStyle: "solid",
+      borderColor: color,
+      borderWidth: `0 0 0 ${lightIndicatorStyleLineWidth}px`
+    });
+  }
+
+  const error_decoration_type = createIndentDecorationType(error_color);
+  const tabmix_decoration_type = "" !== tabmix_color ? createIndentDecorationType(tabmix_color) : null;
 
   // Colors will cycle through, and can be any size that you want
   const colors = vscode.workspace.getConfiguration('indentRainbow')['colors'] || [
@@ -54,17 +121,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Loops through colors and creates decoration types for each one
   colors.forEach((color, index) => {
-    if (indicatorStyle === 'classic') {
-      decorationTypes[index] = vscode.window.createTextEditorDecorationType({
-        backgroundColor: color
-      });
-    } else if (indicatorStyle === 'light') {
-      decorationTypes[index] = vscode.window.createTextEditorDecorationType({
-        borderStyle: "solid",
-        borderColor: color,
-        borderWidth: `0 0 0 ${lightIndicatorStyleLineWidth}px`
-      });
-    }
+    decorationTypes[index] = createIndentDecorationType(color);
   });
 
   // loop through ignore regex strings and convert to valid RegEx's.
@@ -224,6 +281,7 @@ export function activate(context: vscode.ExtensionContext) {
       let skip = skipAllErrors || ignoreLines.indexOf(line) !== -1; // true if the lineNumber is in ignoreLines.
      var thematch = match[0];
       var ma = (match[0].replace(re, tabs)).length;
+      const isError = !skip && ma % tabSize !== 0;
       /**
        * Error handling.
        * When the indent spacing (as spaces) is not divisible by the tabsize,
@@ -231,7 +289,7 @@ export function activate(context: vscode.ExtensionContext) {
        * Checks for lines being ignored in ignoreLines array ( `skip` Boolran)
        * before considering the line an error.
        */
-      if(!skip && ma % tabSize !== 0) {
+      if(isError && indicatorStyle === 'classic') {
         var startPos = activeEditor.document.positionAt(match.index);
         var endPos = activeEditor.document.positionAt(match.index + match[0].length);
         var decoration = { range: new vscode.Range(startPos, endPos), hoverMessage: null };
@@ -248,36 +306,43 @@ export function activate(context: vscode.ExtensionContext) {
           } else {
             n+=tabSize;
           }
-          if (colorOnWhiteSpaceOnly && n > l) {
+          if ((colorOnWhiteSpaceOnly || (isError && indicatorStyle === 'light')) && n > l) {
             n = l
           }
           var endPos = activeEditor.document.positionAt(match.index + n);
           var decoration = { range: new vscode.Range(startPos, endPos), hoverMessage: null };
-          var sc=0;
-          var tc=0;
-          if (!skip && tabmix_decorator) {
-            // counting (split is said to be faster than match()
-            // only do it if we don't already skip all errors
-            var tc=(thematch.split("\t").length - 1)
-            if(tc) {
-              // only do this if we already have some tabs
-              var sc=(thematch.split(" ").length - 1)
-            }
-            // if we have (only) "spaces" in a "tab" indent file we
-            // just ignore that, because we don't know if there
-            // should really be tabs or spaces for indentation
-            // If you (yes you!) know how to find this out without
-            // infering this from the file, speak up :)
-          }
-          if(sc>0 && tc>0) {
-            tabmix_decorator.push(decoration);
+          if (isError && indicatorStyle === 'light' && n === l) {
+            error_decorator.push(decoration);
           } else {
-            let decorator_index = o % decorators.length;
-            decorators[decorator_index].push(decoration);
+            var sc=0;
+            var tc=0;
+            if (!skip && tabmix_decorator) {
+              // counting (split is said to be faster than match()
+              // only do it if we don't already skip all errors
+              var tc=(thematch.split("\t").length - 1)
+              if(tc) {
+                // only do this if we already have some tabs
+                var sc=(thematch.split(" ").length - 1)
+              }
+              // if we have (only) "spaces" in a "tab" indent file we
+              // just ignore that, because we don't know if there
+              // should really be tabs or spaces for indentation
+              // If you (yes you!) know how to find this out without
+              // infering this from the file, speak up :)
+            }
+            if(sc>0 && tc>0) {
+              tabmix_decorator.push(decoration);
+            } else {
+              let decorator_index = o % decorators.length;
+              decorators[decorator_index].push(decoration);
+            }
           }
           o++;
         }
       }
+    }
+    if (fillEmptyLines && indicatorStyle === 'light') {
+      applyEmptyLineFills(activeEditor.document, decorators, tabSize, fillEmptyLinesMode as FillEmptyLinesMode);
     }
     decorationTypes.forEach((decorationType, index) => {
       activeEditor.setDecorations(decorationType, decorators[index]);
@@ -305,7 +370,7 @@ export function activate(context: vscode.ExtensionContext) {
     const reloadSettings = [
       'includedLanguages', 'excludedLanguages', 'ignoreErrorLanguages', 'updateDelay',
       'errorColor', 'tabmixColor', 'ignoreLinePatterns', 'colors', 'colorOnWhiteSpaceOnly',
-      'indicatorStyle', 'lightIndicatorStyleLineWidth',
+      'indicatorStyle', 'lightIndicatorStyleLineWidth', 'fillEmptyLines', 'fillEmptyLinesMode',
     ];
     const needsReload = reloadSettings
       .some(key => configChangeEvent.affectsConfiguration(`indentRainbow.${key}`));

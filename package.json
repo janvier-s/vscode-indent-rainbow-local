@@ -1,7 +1,7 @@
 {
     "name": "indent-rainbow",
     "description": "Makes indentation easier to read",
-    "version": "8.4.0",
+    "version": "8.4.1",
     "publisher": "oderwat",
     "author": {
         "name": "Hans Raaf"
@@ -83,10 +83,10 @@
                 "indentRainbow.colors": {
                     "type": "array",
                     "default": [
-                        "rgba(255,255,64,0.07)",
-                        "rgba(127,255,127,0.07)",
-                        "rgba(255,127,255,0.07)",
-                        "rgba(79,236,236,0.07)"
+                        "rgba(255,255,64,0.3)",
+                        "rgba(127,255,127,0.3)",
+                        "rgba(255,127,255,0.3)",
+                        "rgba(79,236,236,0.3)"
                     ],
                     "description": "An array with color (hex, rgba, rgb) strings which are used as colors, can be any length."
                 },
@@ -97,7 +97,7 @@
                 },
                 "indentRainbow.indicatorStyle": {
                     "type": "string",
-                    "default": "classic",
+                    "default": "light",
                     "enum": [
                         "classic",
                         "light"
@@ -108,6 +108,21 @@
                     "type": "number",
                     "default": 1,
                     "description": "This property defines the indent indicator lineWidth when using light mode."
+                },
+                "indentRainbow.fillEmptyLines": {
+                    "type": "boolean",
+                    "default": true,
+                    "markdownDescription": "In light mode, continue indent lines across empty lines using the surrounding indentation."
+                },
+                "indentRainbow.fillEmptyLinesMode": {
+                    "type": "string",
+                    "default": "common",
+                    "enum": [
+                        "common",
+                        "previous",
+                        "next"
+                    ],
+                    "markdownDescription": "Which surrounding indentation to use for `#indentRainbow.fillEmptyLines#`: common uses the smaller of previous and next non-empty lines, previous follows the line above, next follows the line below."
                 }
             }
         }
