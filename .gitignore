@@ -6,3 +6,6 @@ out/
 .vscode-test-web/
 .DS_Store
 *.browse.VC.db
+
+# transfer artifacts
+vsix/
