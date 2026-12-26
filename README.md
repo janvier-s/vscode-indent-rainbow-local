@@ -10,9 +10,9 @@ Drop-in compatible with `indentRainbow.*` settings from the original [indent-rai
 
 - **Gap-free empty lines**: continues vertical rainbow guides across blank and whitespace-only lines (`common`, `previous`, or `next` mode).
 - **Gap-free word wrap**: keeps indentation guides aligned across soft-wrapped continuation lines (respecting `editor.wrappingIndent` and `editor.letterSpacing`).
-- **Crisp light mode by default**: thin colored guide lines for normal indents, indentation errors, and tab/space mixes — or switch back to `classic` full-tab blocks at any time.
+- **Crisp light mode by default**: thin colored guide lines for normal indents, indentation errors, and tab/space mixes, or switch back to `classic` full-tab blocks at any time.
 - **Theme-aware defaults**: ships readable built-in palettes for Dark, Light, High Contrast Dark, and High Contrast Light themes when `indentRainbow.colors` is empty.
-- **Instant live updates**: change colors, style, line width, tab size, or theme and see updates immediately across all split editors — no window reload required.
+- **Instant live updates**: change colors, style, line width, tab size, or theme and see updates immediately across all split editors, with no window reload required.
 - **Quick toggle**: run **Indent Rainbow Plus: Toggle** from the Command Palette whenever you want to pause decorations.
 - **Desktop & Web**: bundled cleanly with esbuild for both VS Code Desktop and VS Code Web (`vscode.dev` / `github.dev`).
 
@@ -64,7 +64,7 @@ All settings keep the `indentRainbow.*` prefix so existing configurations migrat
 
 ## Commands
 
-- **Indent Rainbow Plus: Toggle** (`indentRainbow.toggle`) — temporarily toggle decorations on or off for the current window.
+- **Indent Rainbow Plus: Toggle** (`indentRainbow.toggle`): temporarily toggle decorations on or off for the current window.
 
 ## Credits
 
